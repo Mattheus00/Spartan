@@ -102,6 +102,26 @@ export function PostCard({
         ) : null}
       </View>
 
+      {post.photoUrl ? (
+        <View
+          style={[
+            styles.photoFrame,
+            {
+              borderRadius: radius.lg,
+              backgroundColor: colors.surfaceSecondary,
+            },
+          ]}
+        >
+          <Image
+            source={{ uri: post.photoUrl }}
+            style={styles.photo}
+            contentFit="cover"
+            transition={250}
+            cachePolicy="memory"
+          />
+        </View>
+      ) : null}
+
       {(post.durationSeconds || post.distanceMeters || post.pointsAwarded) && (
         <View style={styles.metrics}>
           {post.durationSeconds ? (
@@ -116,15 +136,6 @@ export function PostCard({
           ) : null}
         </View>
       )}
-
-      {post.photoUrl ? (
-        <Image
-          source={{ uri: post.photoUrl }}
-          style={[styles.photo, { borderRadius: radius.lg }]}
-          contentFit="cover"
-          transition={250}
-        />
-      ) : null}
 
       {post.challengeName ? (
         <Text variant="caption" color={colors.primary}>
@@ -221,6 +232,12 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 2,
     minWidth: 78,
+  },
+  photoFrame: {
+    width: '100%',
+    alignSelf: 'stretch',
+    overflow: 'hidden',
+    minHeight: 220,
   },
   photo: {
     width: '100%',

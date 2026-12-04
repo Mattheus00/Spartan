@@ -24,6 +24,7 @@ import type {
   UserStats,
   Visibility,
 } from '../types/models';
+import { ACTIVITY_META } from '../constants/activity';
 import { applyPointsAndResort } from '../utils/ranking';
 import { estimateActivityPoints, estimateActivityXp } from '../utils/scoring';
 import { getLevelFromXp, getXpProgress } from '../utils/levels';
@@ -374,6 +375,12 @@ export const useAppStore = create<AppState>()(
         const started = new Date(now.getTime() - durationSeconds * 1000);
         const medalOwner = useAuthStore.getState().user;
 
+        const activityLabel = ACTIVITY_META[type].label;
+        const caption =
+          description && description.trim() && description.trim() !== activityLabel
+            ? description.trim()
+            : undefined;
+
         const activity: Activity = {
           id: `act-local-${now.getTime()}`,
           userId: CURRENT_USER_ID,
@@ -385,7 +392,7 @@ export const useAppStore = create<AppState>()(
           durationSeconds,
           distanceMeters,
           photoUrl,
-          description,
+          description: caption ?? activityLabel,
           xpAwarded: xp,
           pointsAwarded: points,
           challengeIds: [challengeId],
@@ -411,7 +418,7 @@ export const useAppStore = create<AppState>()(
           avatarUrl: medalOwner?.avatarUrl,
           createdAt: now.toISOString(),
           activityType: type,
-          title: description || 'Treino registrado',
+          title: activityLabel,
           durationSeconds,
           distanceMeters,
           photoUrl,
@@ -420,7 +427,7 @@ export const useAppStore = create<AppState>()(
           likesCount: 0,
           commentsCount: 0,
           likedByMe: false,
-          description,
+          description: caption,
         };
 
         set((state) => {

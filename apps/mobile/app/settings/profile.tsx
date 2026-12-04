@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Avatar } from '../../src/components/ui/Avatar';
@@ -11,6 +11,7 @@ import { ACTIVITY_META, CHECKIN_ACTIVITY_OPTIONS } from '../../src/constants/act
 import { useTheme } from '../../src/providers/ThemeProvider';
 import { useAuthStore } from '../../src/stores/authStore';
 import type { ActivityType } from '../../src/types/models';
+import { toPersistableImageUri } from '../../src/utils/persistableImageUri';
 
 export default function EditProfileScreen() {
   const router = useRouter();
@@ -33,18 +34,21 @@ export default function EditProfileScreen() {
   };
 
   const pickAvatar = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert('Permissão', 'Precisamos de acesso à galeria.');
-      return;
+    if (Platform.OS !== 'web') {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('Permissão', 'Precisamos de acesso à galeria.');
+        return;
+      }
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      quality: 0.8,
+      quality: 0.7,
+      base64: Platform.OS === 'web',
     });
-    if (!result.canceled && result.assets[0]?.uri) {
-      setAvatarUrl(result.assets[0].uri);
-    }
+    if (result.canceled) return;
+    const uri = await toPersistableImageUri(result.assets[0]);
+    if (uri) setAvatarUrl(uri);
   };
 
   const save = async () => {
