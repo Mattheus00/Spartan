@@ -59,9 +59,18 @@ export class ApiClient {
       ...extraHeaders,
     };
 
-    const accessToken = token ?? (await secureTokens.getAccessToken()) ?? undefined;
-    if (accessToken) {
-      headers.Authorization = `Bearer ${accessToken}`;
+    // Login/registro/reset não devem reaproveitar token antigo no header.
+    const isPublicAuth =
+      path.startsWith('/auth/login') ||
+      path.startsWith('/auth/register') ||
+      path.startsWith('/auth/password/') ||
+      path.startsWith('/auth/refresh');
+
+    if (!isPublicAuth) {
+      const accessToken = token ?? (await secureTokens.getAccessToken()) ?? undefined;
+      if (accessToken) {
+        headers.Authorization = `Bearer ${accessToken}`;
+      }
     }
 
     const response = await fetch(`${this.baseUrl}${path}`, {
@@ -69,7 +78,7 @@ export class ApiClient {
       headers,
     });
 
-    if (response.status === 401 && !skipAuthRefresh && !path.includes('/auth/')) {
+    if (response.status === 401 && !skipAuthRefresh && !isPublicAuth) {
       const nextToken = await refreshAccessToken(this.baseUrl);
       if (nextToken) {
         return this.request<T>(path, {

@@ -20,7 +20,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SpartanLogo } from '../../src/components/brand/SpartanLogo';
-import { useAuthStore } from '../../src/stores/authStore';
 import { fontFamilies } from '../../src/theme/typography';
 
 const hero = require('../../assets/brand/spartan-welcome-hero.webp');
@@ -43,8 +42,6 @@ export default function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const loginAsDemo = useAuthStore((s) => s.loginAsDemo);
-  const busy = useAuthStore((s) => s.isLoading);
   const pageWidth = Math.min(width, 440);
   const scale = Math.min(pageWidth / 312, 1.28);
   const artHeight = pageWidth * 1.25;
@@ -234,26 +231,6 @@ export default function WelcomeScreen() {
                 Já tenho uma conta
               </NativeText>
             </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ busy, disabled: busy }}
-              disabled={busy}
-              onPress={async () => {
-                await loginAsDemo();
-                router.replace('/(tabs)');
-              }}
-              hitSlop={6}
-              style={({ pressed }) => [
-                styles.demoAction,
-                pressed && styles.pressed,
-              ]}
-            >
-              <NativeText
-                style={[styles.demoLabel, { fontSize: 10.5 * scale }]}
-              >
-                Entrar no modo demonstração
-              </NativeText>
-            </Pressable>
             <NativeText
               style={[
                 styles.legal,
@@ -350,12 +327,6 @@ const styles = StyleSheet.create({
   },
   arrow: { position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' },
   pressed: { opacity: 0.78 },
-  demoAction: { alignSelf: 'center', paddingHorizontal: 6, paddingVertical: 4 },
-  demoLabel: {
-    color: orange,
-    fontFamily: fontFamilies.interBold,
-    textAlign: 'center',
-  },
   legal: {
     color: '#B4ABA1',
     fontFamily: fontFamilies.interMedium,

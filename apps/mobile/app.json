@@ -33,7 +33,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "O Spartan usa suas fotos para check-ins de treino.",
+          "photosPermission": "O Spartan usa suas fotos para o perfil e check-ins de treino.",
           "cameraPermission": "O Spartan usa a câmera para registrar check-ins."
         }
       ],

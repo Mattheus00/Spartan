@@ -73,7 +73,7 @@ export default function StravaIntegrationScreen() {
       <View style={{ marginTop: 20, gap: 10 }}>
         {!connected ? (
           <Button
-            label="Conectar com Strava (simulado)"
+            label="Conectar com Strava"
             loading={item.status === 'CONNECTING'}
             onPress={() => void connect('STRAVA')}
           />

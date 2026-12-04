@@ -1,3 +1,5 @@
+process.env.EXPO_PUBLIC_USE_MOCKS = 'true';
+
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -6,6 +8,11 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(async () => undefined),
   getItemAsync: jest.fn(async () => null),
   deleteItemAsync: jest.fn(async () => undefined),
+}));
+
+jest.mock('expo-crypto', () => ({
+  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
+  digestStringAsync: jest.fn(async (_algo, value) => `hash:${value}`),
 }));
 
 jest.mock('react-native', () => ({

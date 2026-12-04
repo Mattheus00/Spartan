@@ -9,6 +9,7 @@ export type TokenResponse = {
     displayName: string;
     isPro: boolean;
     xp: number;
+    hasCompletedOnboarding?: boolean;
   };
 };
 
@@ -18,9 +19,13 @@ export type ApiUser = {
   username: string;
   displayName: string;
   bio?: string;
+  avatarUrl?: string;
   isPrivate: boolean;
   isPro: boolean;
   xp: number;
+  hasCompletedOnboarding?: boolean;
+  favoriteSports?: string[];
+  createdAt?: string;
 };
 
 export type ApiActivity = {
@@ -33,7 +38,9 @@ export type ApiActivity = {
   endedAt: string;
   durationSeconds: number;
   distanceMeters: number;
+  description?: string;
   visibility: string;
+  photoUrl?: string;
   createdAt: string;
 };
 

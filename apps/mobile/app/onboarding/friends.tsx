@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Share2 } from 'lucide-react-native';
@@ -8,24 +8,57 @@ import { OnboardingProgress } from '../../src/components/ui/OnboardingProgress';
 import { Screen } from '../../src/components/ui/Screen';
 import { Text } from '../../src/components/ui/Text';
 import { TextInput } from '../../src/components/ui/TextInput';
+import { env } from '../../src/config/env';
+import { usersApi } from '../../src/services/api/usersApi';
+import type { ApiUser } from '../../src/services/api/types';
 import { useTheme } from '../../src/providers/ThemeProvider';
-import { mockUsers, CURRENT_USER_ID } from '../../src/services/mocks/fixtures';
+import { useAuthStore } from '../../src/stores/authStore';
+
+type Person = {
+  id: string;
+  displayName: string;
+  username: string;
+  avatarUrl?: string;
+};
 
 export default function FriendsOnboardingScreen() {
   const router = useRouter();
   const { colors, fonts, radius } = useTheme();
+  const myId = useAuthStore((s) => s.user?.id);
   const [query, setQuery] = useState('');
   const [following, setFollowing] = useState<string[]>([]);
+  const [suggestions, setSuggestions] = useState<Person[]>([]);
 
-  const suggestions = mockUsers
-    .filter((u) => u.id !== CURRENT_USER_ID)
-    .filter(
-      (u) =>
-        !query ||
-        u.displayName.toLowerCase().includes(query.toLowerCase()) ||
-        u.username.toLowerCase().includes(query.toLowerCase()),
-    )
-    .slice(0, 6);
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      if (env.useMocks || !query.trim()) {
+        setSuggestions([]);
+        return;
+      }
+      try {
+        const users = await usersApi.search(query.trim());
+        if (cancelled) return;
+        setSuggestions(
+          users
+            .filter((u: ApiUser) => u.id !== myId)
+            .slice(0, 6)
+            .map((u) => ({
+              id: u.id,
+              displayName: u.displayName,
+              username: u.username,
+            })),
+        );
+      } catch {
+        if (!cancelled) setSuggestions([]);
+      }
+    };
+    const timer = setTimeout(run, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [myId, query]);
 
   return (
     <Screen scroll edges={['top', 'left', 'right', 'bottom']}>
@@ -56,6 +89,13 @@ export default function FriendsOnboardingScreen() {
       </View>
 
       <View style={{ marginTop: 18, gap: 10 }}>
+        {suggestions.length === 0 ? (
+          <Text variant="bodySmall" color={colors.textMuted}>
+            {query.trim()
+              ? 'Nenhum atleta encontrado.'
+              : 'Digite um nome ou @usuario para buscar.'}
+          </Text>
+        ) : null}
         {suggestions.map((user) => {
           const active = following.includes(user.id);
           return (
@@ -113,11 +153,11 @@ export default function FriendsOnboardingScreen() {
           leftIcon={<Share2 size={16} color={colors.textPrimary} />}
           onPress={() => undefined}
         />
-        <Button label="Continuar" onPress={() => router.push('/(onboarding)/permissions')} />
+        <Button label="Continuar" onPress={() => router.push('/onboarding/permissions' as never)} />
         <Button
           label="Pular etapa"
           variant="ghost"
-          onPress={() => router.push('/(onboarding)/permissions')}
+          onPress={() => router.push('/onboarding/permissions' as never)}
         />
       </View>
     </Screen>

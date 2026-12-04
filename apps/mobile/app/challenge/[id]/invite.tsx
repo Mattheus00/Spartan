@@ -4,7 +4,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Copy, Share2 } from 'lucide-react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { InviteQr } from '../../../src/components/brand/InviteQr';
 import { SpartanLogo } from '../../../src/components/brand/SpartanLogo';
 import { Button } from '../../../src/components/ui/Button';
 import { Screen } from '../../../src/components/ui/Screen';
@@ -29,21 +28,19 @@ export default function ChallengeInviteScreen() {
     [challenge?.name],
   );
 
-  const inviteLink = `https://spartan.app/join/${inviteCode}`;
-
-  const copyLink = async () => {
+  const copyCode = async () => {
     try {
-      await Clipboard.setStringAsync(inviteLink);
+      await Clipboard.setStringAsync(inviteCode);
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
-      Alert.alert('Convite', inviteLink);
+      Alert.alert('Convite', inviteCode);
     }
   };
 
   const shareInvite = async () => {
     await Share.share({
-      message: `Entre no desafio ${challenge?.name ?? 'Spartan'}: ${inviteLink}`,
+      message: `Entre no desafio ${challenge?.name ?? 'Spartan'} com o código ${inviteCode}`,
     });
   };
 
@@ -96,29 +93,24 @@ export default function ChallengeInviteScreen() {
         <Text
           style={{
             fontFamily: fonts.barlowExtraBold,
-            fontSize: 36,
-            letterSpacing: 4,
+            fontSize: 44,
+            letterSpacing: 6,
             color: colors.primary,
           }}
         >
           {inviteCode}
         </Text>
-
-        <View style={styles.qrWrap}>
-          <InviteQr value={inviteLink} size={168} color={colors.textPrimary} background={colors.surface} />
-        </View>
-
         <Text variant="caption" color={colors.textMuted} align="center">
-          {inviteLink}
+          Compartilhe este código para seus amigos entrarem.
         </Text>
       </View>
 
       <View style={{ marginTop: 18, gap: 10 }}>
         <Button
-          label={copied ? 'Link copiado' : 'Copiar link'}
+          label={copied ? 'Código copiado' : 'Copiar código'}
           variant="secondary"
           leftIcon={<Copy size={16} color={colors.textPrimary} />}
-          onPress={copyLink}
+          onPress={copyCode}
         />
         <Button
           label="Compartilhar"
@@ -137,8 +129,5 @@ const styles = StyleSheet.create({
     padding: 20,
     alignItems: 'center',
     gap: 12,
-  },
-  qrWrap: {
-    paddingVertical: 8,
   },
 });

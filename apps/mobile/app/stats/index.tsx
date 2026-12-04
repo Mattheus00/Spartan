@@ -6,7 +6,6 @@ import { Screen } from '../../src/components/ui/Screen';
 import { Text } from '../../src/components/ui/Text';
 import { StreakWeek } from '../../src/components/sports/StreakWeek';
 import { ACTIVITY_META } from '../../src/constants/activity';
-import { CURRENT_USER_ID } from '../../src/services/mocks/fixtures';
 import { useTheme } from '../../src/providers/ThemeProvider';
 import { useAppStore } from '../../src/stores/appStore';
 import { useAuthStore } from '../../src/stores/authStore';
@@ -19,18 +18,19 @@ export default function StatsScreen() {
   const user = useAuthStore((s) => s.user);
   const activities = useAppStore((s) => s.activities);
   const stats = useAppStore((s) => s.stats);
+  const userId = user?.id ?? '';
 
   const mine = useMemo(
-    () => filterActivities(activities, { userId: CURRENT_USER_ID, period: 'all' }),
-    [activities],
+    () => filterActivities(activities, { userId, period: 'all' }),
+    [activities, userId],
   );
   const month = useMemo(
-    () => filterActivities(activities, { userId: CURRENT_USER_ID, period: 'month' }),
-    [activities],
+    () => filterActivities(activities, { userId, period: 'month' }),
+    [activities, userId],
   );
   const week = useMemo(
-    () => filterActivities(activities, { userId: CURRENT_USER_ID, period: 'week' }),
-    [activities],
+    () => filterActivities(activities, { userId, period: 'week' }),
+    [activities, userId],
   );
 
   const monthSummary = summarizeActivities(month);

@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Bell, Flame, Target, Zap } from 'lucide-react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -17,7 +15,7 @@ import { StreakWeek } from '../../src/components/sports/StreakWeek';
 import { PostCard } from '../../src/components/social/PostCard';
 import { OfflineBanner } from '../../src/components/ui/OfflineBanner';
 import { useTheme } from '../../src/providers/ThemeProvider';
-import { MOCK_PHOTOS } from '../../src/services/mocks/fixtures';
+import { syncRemoteSocialData } from '../../src/services/sync/remoteData';
 import { useAppStore } from '../../src/stores/appStore';
 import { useAuthStore } from '../../src/stores/authStore';
 import { getContextualGreeting } from '../../src/utils/greeting';
@@ -40,11 +38,17 @@ export default function HomeScreen() {
     .slice(0, 4);
   const [refreshing, setRefreshing] = useState(false);
 
-  const activeChallenge = challenges.find((c) => c.id === 'challenge-30');
+  const activeChallenge = challenges.find((c) => c.status === 'ACTIVE');
 
-  const onRefresh = () => {
+  const onRefresh = async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 700);
+    try {
+      await syncRemoteSocialData();
+    } catch {
+      // Mantém dados locais se a API falhar.
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   return (
@@ -70,50 +74,6 @@ export default function HomeScreen() {
         <Text variant="body" color={colors.textSecondary}>
           {getContextualGreeting(user?.displayName)}
         </Text>
-      </Animated.View>
-
-      <Animated.View
-        entering={FadeInDown.delay(100).duration(400)}
-        style={[
-          styles.hero,
-          {
-            borderRadius: radius.xl,
-            borderColor: colors.border,
-            marginTop: spacing.xl,
-          },
-        ]}
-      >
-        <Image source={{ uri: MOCK_PHOTOS.hero }} style={StyleSheet.absoluteFill} contentFit="cover" />
-        <LinearGradient
-          colors={['rgba(12,12,12,0.58)', 'rgba(12,12,12,0.9)']}
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={styles.heroContent}>
-          <Text variant="caption" color={colors.primary} style={{ letterSpacing: 2 }}>
-            DISCIPLINA DIÁRIA
-          </Text>
-          <Text
-            style={{
-              fontFamily: fonts.barlowExtraBold,
-              fontSize: 40,
-              lineHeight: 40,
-              color: '#F4F3EF',
-              textTransform: 'uppercase',
-              marginTop: 6,
-            }}
-          >
-            Vença{'\n'}o dia.
-          </Text>
-          <Text variant="bodySmall" color="#F4F3EF" style={{ marginTop: 8, marginBottom: 16 }}>
-            Seu próximo nível começa agora.
-          </Text>
-          <Button
-            label="Registrar treino"
-            fullWidth={false}
-            onPress={() => router.push('/(tabs)/train')}
-            style={{ alignSelf: 'flex-start', paddingHorizontal: 18 }}
-          />
-        </View>
       </Animated.View>
 
       <View style={[styles.metrics, compactMetrics && styles.compactMetrics, { marginTop: spacing.xl }]}>
@@ -238,16 +198,6 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 99,
-  },
-  hero: {
-    minHeight: 250,
-    overflow: 'hidden',
-    borderWidth: 1,
-  },
-  heroContent: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    padding: 18,
   },
   metrics: {
     flexDirection: 'row',

@@ -21,8 +21,7 @@ import { TextInput } from '../../src/components/ui/TextInput';
 import { ACTIVITY_META, CHECKIN_ACTIVITY_OPTIONS } from '../../src/constants/activity';
 import { useTheme } from '../../src/providers/ThemeProvider';
 import { OfflineBanner } from '../../src/components/ui/OfflineBanner';
-import { applyXpToUser, useAppStore } from '../../src/stores/appStore';
-import { useAuthStore } from '../../src/stores/authStore';
+import { publishWorkout } from '../../src/services/sync/publishWorkout';
 import { useOfflineStore } from '../../src/stores/offlineStore';
 import type { ActivityType } from '../../src/types/models';
 import { parseDistanceMeters, parsePositiveDecimal } from '../../src/utils/numberInput';
@@ -44,9 +43,6 @@ const ICONS: Record<ActivityType, React.ComponentType<{ size?: number; color?: s
 export default function TrainScreen() {
   const router = useRouter();
   const { colors, fonts, radius, spacing } = useTheme();
-  const submitWorkout = useAppStore((s) => s.submitWorkout);
-  const updateUser = useAuthStore((s) => s.updateUser);
-  const user = useAuthStore((s) => s.user);
   const isOnline = useOfflineStore((s) => s.isOnline);
   const enqueueWorkout = useOfflineStore((s) => s.enqueueWorkout);
 
@@ -70,8 +66,7 @@ export default function TrainScreen() {
   const needsDistance = type === 'RUNNING' || type === 'WALKING' || type === 'CYCLING';
   const requiresPhoto = type === 'STRENGTH';
   const durationMinutes = parsePositiveDecimal(duration) ?? 0;
-  const durationValid = durationMinutes >= 10 &&
-    Number.isFinite(new Date(Date.now() - durationMinutes * 60_000).getTime());
+  const durationValid = durationMinutes >= 10 && Number.isFinite(durationMinutes);
   const distanceMeters = needsDistance ? parseDistanceMeters(distance) : undefined;
   const distanceInvalid = needsDistance && distance.trim() !== '' && distanceMeters === undefined;
   const missingPhoto = requiresPhoto && !photoUri;
@@ -95,11 +90,11 @@ export default function TrainScreen() {
 
       const options: ImagePicker.ImagePickerOptions = {
         mediaTypes: ['images'],
-        quality: 0.7,
-        // Crop UI is native-only; on web it is ignored and blob URIs are fragile.
+        quality: 0.55,
+        // Crop nativo só no mobile; no web blob: URI some depois.
         allowsEditing: Platform.OS !== 'web',
         aspect: [4, 5],
-        base64: Platform.OS === 'web',
+        base64: true,
       };
       const photo = fromCamera
         ? await ImagePicker.launchCameraAsync(options)
@@ -117,7 +112,7 @@ export default function TrainScreen() {
     }
   };
 
-  const publish = () => {
+  const publish = async () => {
     if (publishingRef.current) return;
     setSubmitted(true);
     setPublishError(undefined);
@@ -129,9 +124,8 @@ export default function TrainScreen() {
       type,
       durationMinutes,
       distanceMeters,
-      description: description.trim() || undefined,
+      description: description.trim() || ACTIVITY_META[type].label,
       photoUrl: photoUri,
-      challengeId: 'challenge-30',
     };
 
     try {
@@ -139,22 +133,16 @@ export default function TrainScreen() {
         enqueueWorkout(payload);
         setResult({ points: estimatedPoints, xp: estimatedXp, pendingSync: true });
       } else {
-        const submission = submitWorkout(payload);
-        if (user) {
-          const next = applyXpToUser(user.xp, submission.xp);
-          updateUser({
-            xp: next.xp,
-            level: next.level,
-            levelName: next.levelName,
-            xpToNextLevel: next.xpToNextLevel,
-            totalWorkouts: user.totalWorkouts + 1,
-          });
-        }
+        const submission = await publishWorkout(payload);
         setResult({ points: submission.points, xp: submission.xp });
       }
       setStep('success');
-    } catch {
-      setPublishError('Não foi possível registrar o treino. Tente novamente.');
+    } catch (err) {
+      const message =
+        err && typeof err === 'object' && 'message' in err && typeof (err as { message: unknown }).message === 'string'
+          ? (err as { message: string }).message
+          : 'Não foi possível registrar o treino. Tente novamente.';
+      setPublishError(message);
     } finally {
       publishingRef.current = false;
       setPublishing(false);

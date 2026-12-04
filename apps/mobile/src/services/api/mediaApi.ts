@@ -11,7 +11,7 @@ export const mediaApi = {
   },
 
   confirm(token: string, mediaId: string) {
-    return apiClient.request<{ mediaId: string; status: string }>(
+    return apiClient.request<{ mediaId: string; status: string; url?: string }>(
       `/media/${mediaId}/confirm`,
       {
         method: 'POST',

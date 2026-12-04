@@ -2,13 +2,21 @@ import { apiClient } from './client';
 import type { ApiUser } from './types';
 
 export const usersApi = {
-  me(token: string) {
+  me(token?: string) {
     return apiClient.request<ApiUser>('/users/me', { token });
   },
 
   patchMe(
-    token: string,
-    body: { displayName?: string; bio?: string; isPrivate?: boolean },
+    body: {
+      displayName?: string;
+      bio?: string;
+      isPrivate?: boolean;
+      username?: string;
+      favoriteSports?: string[];
+      hasCompletedOnboarding?: boolean;
+      avatarUrl?: string | null;
+    },
+    token?: string,
   ) {
     return apiClient.request<ApiUser>('/users/me', {
       method: 'PATCH',
@@ -17,11 +25,11 @@ export const usersApi = {
     });
   },
 
-  byId(token: string, id: string) {
+  byId(id: string, token?: string) {
     return apiClient.request<ApiUser>(`/users/${id}`, { token });
   },
 
-  search(token: string, q: string) {
+  search(q: string, token?: string) {
     return apiClient.request<ApiUser[]>(`/users/search?q=${encodeURIComponent(q)}`, {
       token,
     });

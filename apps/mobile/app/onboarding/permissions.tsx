@@ -14,8 +14,15 @@ export default function PermissionsScreen() {
   const router = useRouter();
   const { colors, fonts, radius } = useTheme();
   const completeOnboarding = useAuthStore((s) => s.completeOnboarding);
-  const { displayName, username, bio, isPrivate, sports, setNotificationsEnabled } =
-    useOnboardingStore();
+  const {
+    displayName,
+    username,
+    bio,
+    avatarUrl,
+    isPrivate,
+    sports,
+    setNotificationsEnabled,
+  } = useOnboardingStore();
 
   const finish = (enableNotifications: boolean) => {
     setNotificationsEnabled(enableNotifications);
@@ -23,6 +30,7 @@ export default function PermissionsScreen() {
       displayName,
       username,
       bio,
+      avatarUrl,
       isPrivate,
       favoriteSports: sports,
     });

@@ -94,8 +94,6 @@ export default function ChallengesScreen() {
         <EmptyState
           title="Sua primeira batalha começa aqui."
           description="Crie ou entre em um desafio para competir com amigos."
-          actionLabel="Criar desafio"
-          onAction={() => router.push('/challenge/create' as never)}
         />
       ) : (
         <View style={{ gap: 16 }}>

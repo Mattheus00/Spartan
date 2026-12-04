@@ -1,3 +1,4 @@
+import { useAppStore } from '../src/stores/appStore';
 import { useOfflineStore } from '../src/stores/offlineStore';
 
 describe('offline queue', () => {
@@ -20,6 +21,8 @@ describe('offline queue', () => {
   });
 
   it('sincroniza fila ao voltar online', async () => {
+    const before = useAppStore.getState().activities.length;
+
     useOfflineStore.getState().enqueueWorkout({
       type: 'RUNNING',
       durationMinutes: 30,
@@ -29,6 +32,7 @@ describe('offline queue', () => {
     const result = await useOfflineStore.getState().syncAll();
     expect(result.synced).toBe(1);
     expect(useOfflineStore.getState().pending).toHaveLength(0);
+    expect(useAppStore.getState().activities.length).toBe(before + 1);
   });
 
   it('não sincroniza se continuar offline', async () => {

@@ -333,9 +333,14 @@ export default function ProfileScreen() {
           variant="ghost"
           leftIcon={<LogOut size={16} color={colors.textPrimary} />}
           onPress={() => {
-            void logout().then(() => {
+            void (async () => {
+              const { stashAccountSession } = await import(
+                '../../src/stores/accountSession'
+              );
+              stashAccountSession();
+              await logout();
               router.replace('/(auth)/welcome');
-            });
+            })();
           }}
         />
       </View>

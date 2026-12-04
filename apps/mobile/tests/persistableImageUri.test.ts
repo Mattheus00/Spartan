@@ -1,36 +1,44 @@
-import { Platform } from 'react-native';
-import { toPersistableImageUri } from '../src/utils/persistableImageUri';
+import { toPersistableImageUri, toUploadableImageUri } from '../src/utils/persistableImageUri';
+
+jest.mock('expo-image-manipulator', () => ({
+  SaveFormat: { JPEG: 'jpeg' },
+  manipulateAsync: jest.fn(async (uri: string) => {
+    if (uri.includes('huge')) {
+      return { uri, base64: 'x'.repeat(700_000) };
+    }
+    return { uri, base64: 'abc123' };
+  }),
+}));
 
 describe('toPersistableImageUri', () => {
-  const originalOS = Platform.OS;
-
-  afterEach(() => {
-    Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS });
-  });
-
-  it('mantém a uri nativa sem converter', async () => {
-    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+  it('converte asset em data URL comprimida', async () => {
     const uri = await toPersistableImageUri({
       uri: 'file:///tmp/treino.jpg',
       width: 100,
       height: 100,
-    } as never);
-    expect(uri).toBe('file:///tmp/treino.jpg');
-  });
-
-  it('converte base64 em data URL no web', async () => {
-    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
-    const uri = await toPersistableImageUri({
-      uri: 'blob:https://example.com/abc',
-      width: 100,
-      height: 100,
-      mimeType: 'image/jpeg',
-      base64: 'abc123',
     } as never);
     expect(uri).toBe('data:image/jpeg;base64,abc123');
   });
 
   it('retorna undefined sem asset', async () => {
     await expect(toPersistableImageUri(undefined)).resolves.toBeUndefined();
+  });
+});
+
+describe('toUploadableImageUri', () => {
+  it('mantém https', async () => {
+    await expect(toUploadableImageUri('https://cdn.example/a.jpg')).resolves.toBe(
+      'https://cdn.example/a.jpg',
+    );
+  });
+
+  it('recomprimie data URL grande e aceita se couber', async () => {
+    await expect(
+      toUploadableImageUri(`data:image/jpeg;base64,${'x'.repeat(800_000)}`),
+    ).resolves.toBe('data:image/jpeg;base64,abc123');
+  });
+
+  it('rejeita quando a recompressão ainda passa do limite', async () => {
+    await expect(toUploadableImageUri('file:///tmp/huge-photo.jpg')).resolves.toBeUndefined();
   });
 });

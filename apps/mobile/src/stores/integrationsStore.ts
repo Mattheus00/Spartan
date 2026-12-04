@@ -1,5 +1,7 @@
 import { create } from 'zustand';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
+import { env } from '../config/env';
+import { integrationsApi } from '../services/api/integrationsApi';
 import type { Integration, IntegrationProvider } from '../types/integrations';
 
 const BASE: Integration[] = [
@@ -9,7 +11,7 @@ const BASE: Integration[] = [
     description: 'Importe corridas e pedais. OAuth seguro via backend.',
     status: 'DISCONNECTED',
     platforms: ['ios', 'android', 'web'],
-    note: 'Conexão real exige client ID/secret no backend. Aqui é apenas simulação de estados.',
+    note: 'Requer STRAVA_CLIENT_ID/SECRET no Worker.',
   },
   {
     provider: 'APPLE_HEALTH',
@@ -17,7 +19,7 @@ const BASE: Integration[] = [
     description: 'Leitura de atividades via HealthKit (iOS).',
     status: 'DISCONNECTED',
     platforms: ['ios'],
-    note: 'Requer Development Build. Não disponível no Expo Go.',
+    note: 'Requer Development Build. Endpoint /integrations/health/sync pronto.',
   },
   {
     provider: 'HEALTH_CONNECT',
@@ -25,13 +27,14 @@ const BASE: Integration[] = [
     description: 'Atividades do Android Health Connect.',
     status: 'DISCONNECTED',
     platforms: ['android'],
-    note: 'Requer Development Build compatível. Não disponível no Expo Go.',
+    note: 'Requer Development Build. Endpoint /integrations/health/sync pronto.',
   },
 ];
 
 type IntegrationsState = {
   items: Integration[];
   getVisible: () => Integration[];
+  refreshFromApi: () => Promise<void>;
   connect: (provider: IntegrationProvider) => Promise<void>;
   disconnect: (provider: IntegrationProvider) => Promise<void>;
   sync: (provider: IntegrationProvider) => Promise<void>;
@@ -50,14 +53,98 @@ export const useIntegrationsStore = create<IntegrationsState>((set, get) => ({
     return get().items.filter((item) => item.platforms.includes(platform));
   },
 
+  refreshFromApi: async () => {
+    if (env.useMocks) return;
+    try {
+      const remote = await integrationsApi.list();
+      set((state) => ({
+        items: state.items.map((item) => {
+          const match = remote.items.find((row) => row.provider === item.provider);
+          if (!match) return item;
+          return {
+            ...item,
+            status: (match.status as Integration['status']) || item.status,
+            lastSyncedAt: match.lastSyncedAt ?? item.lastSyncedAt,
+          };
+        }),
+      }));
+    } catch {
+      // Mantém estado local.
+    }
+  },
+
   connect: async (provider) => {
     set((state) => ({
       items: state.items.map((item) =>
         item.provider === provider ? { ...item, status: 'CONNECTING' } : item,
       ),
     }));
-    await delay(900);
-    // Simulação — não realiza OAuth real.
+
+    if (!env.useMocks && provider === 'STRAVA') {
+      try {
+        const { authorizeUrl } = await integrationsApi.startStrava();
+        await Linking.openURL(authorizeUrl);
+        set((state) => ({
+          items: state.items.map((item) =>
+            item.provider === provider
+              ? {
+                  ...item,
+                  status: 'DISCONNECTED',
+                  note: 'Conclua o OAuth no Strava e volte ao app.',
+                }
+              : item,
+          ),
+        }));
+        return;
+      } catch (err) {
+        const message =
+          err && typeof err === 'object' && 'message' in err
+            ? String((err as { message?: unknown }).message)
+            : 'Strava ainda não configurado no backend.';
+        set((state) => ({
+          items: state.items.map((item) =>
+            item.provider === provider
+              ? { ...item, status: 'DISCONNECTED', note: message }
+              : item,
+          ),
+        }));
+        return;
+      }
+    }
+
+    if (!env.useMocks && (provider === 'APPLE_HEALTH' || provider === 'HEALTH_CONNECT')) {
+      try {
+        const result = await integrationsApi.syncHealth({ provider, activities: [] });
+        set((state) => ({
+          items: state.items.map((item) =>
+            item.provider === provider
+              ? {
+                  ...item,
+                  status: 'CONNECTED',
+                  lastSyncedAt: result.lastSyncedAt,
+                  note: result.note || item.note,
+                }
+              : item,
+          ),
+        }));
+        return;
+      } catch (err) {
+        const message =
+          err && typeof err === 'object' && 'message' in err
+            ? String((err as { message?: unknown }).message)
+            : 'Falha ao sincronizar saúde.';
+        set((state) => ({
+          items: state.items.map((item) =>
+            item.provider === provider
+              ? { ...item, status: 'DISCONNECTED', note: message }
+              : item,
+          ),
+        }));
+        return;
+      }
+    }
+
+    await delay(700);
     set((state) => ({
       items: state.items.map((item) =>
         item.provider === provider
@@ -65,6 +152,7 @@ export const useIntegrationsStore = create<IntegrationsState>((set, get) => ({
               ...item,
               status: 'CONNECTED',
               lastSyncedAt: new Date().toISOString(),
+              note: 'Simulado localmente (API mocks/offline).',
             }
           : item,
       ),
@@ -72,7 +160,7 @@ export const useIntegrationsStore = create<IntegrationsState>((set, get) => ({
   },
 
   disconnect: async (provider) => {
-    await delay(400);
+    await delay(300);
     set((state) => ({
       items: state.items.map((item) =>
         item.provider === provider
@@ -91,7 +179,29 @@ export const useIntegrationsStore = create<IntegrationsState>((set, get) => ({
         item.provider === provider ? { ...item, status: 'SYNCING' } : item,
       ),
     }));
-    await delay(1000);
+
+    if (!env.useMocks && (provider === 'APPLE_HEALTH' || provider === 'HEALTH_CONNECT')) {
+      try {
+        const result = await integrationsApi.syncHealth({ provider, activities: [] });
+        set((state) => ({
+          items: state.items.map((item) =>
+            item.provider === provider
+              ? {
+                  ...item,
+                  status: 'CONNECTED',
+                  lastSyncedAt: result.lastSyncedAt,
+                  note: result.note || item.note,
+                }
+              : item,
+          ),
+        }));
+        return;
+      } catch {
+        // cai no fallback
+      }
+    }
+
+    await delay(800);
     set((state) => ({
       items: state.items.map((item) =>
         item.provider === provider

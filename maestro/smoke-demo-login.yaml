@@ -1,0 +1,12 @@
+appId: app.spartan.mobile
+---
+# Fluxo demo: requer Expo Go / build com scheme spartan e appId configurado.
+- launchApp
+- extendedWaitUntil:
+    visible: "Entrar no modo demonstração"
+    timeout: 15000
+- tapOn: "Entrar no modo demonstração"
+- extendedWaitUntil:
+    visible: "DISCIPLINA DIÁRIA"
+    timeout: 15000
+- assertVisible: "Atividade dos amigos"

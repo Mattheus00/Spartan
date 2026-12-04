@@ -1,5 +1,4 @@
 import { MEDAL_DEFINITIONS, type MedalCategory, type MedalMetric, type MedalSymbol } from '../constants/achievements';
-import { CURRENT_USER_ID, mockAchievements, mockUsers } from '../services/mocks/fixtures';
 import type { Achievement, Activity, ActivityType, Challenge, User } from '../types/models';
 
 export type MedalWorkout = Pick<Activity, 'id' | 'type' | 'startedAt' | 'endedAt' | 'durationSeconds' | 'distanceMeters'>;
@@ -12,8 +11,6 @@ export type Medal = Achievement & {
 
 const dayMilliseconds = 86_400_000;
 const valueFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
-const demoMedals = new Map(mockAchievements.map((medal) => [medal.code, medal]));
-const demoWorkoutCount = mockUsers.find((user) => user.id === CURRENT_USER_ID)?.totalWorkouts ?? 0;
 
 function calendarDay(date: Date) {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / dayMilliseconds;
@@ -24,29 +21,22 @@ export function getMedals(
   history: MedalHistory | undefined,
   challenges: readonly Challenge[],
 ): Medal[] {
-  const isDemo = user?.id === CURRENT_USER_ID;
   const ordered = [...(history?.workouts ?? [])].sort((a, b) => Date.parse(a.endedAt) - Date.parse(b.endedAt));
   const metrics: Record<MedalMetric, number> = {
-    workouts: Math.max(0, isDemo ? demoWorkoutCount : 0, history?.startingWorkoutCount ?? user?.totalWorkouts ?? 0),
-    streak: isDemo ? demoMedals.get('UNSHAKEABLE')?.progress ?? 0 : 0,
-    earlyWorkouts: isDemo ? demoMedals.get('EARLY_BIRD')?.progress ?? 0 : 0,
-    comeback: isDemo ? demoMedals.get('COMEBACK')?.progress ?? 0 : 0,
-    distance: isDemo ? (demoMedals.get('MARATHONER')?.progress ?? 0) * 1000 : 0,
+    workouts: Math.max(0, history?.startingWorkoutCount ?? user?.totalWorkouts ?? 0),
+    streak: 0,
+    earlyWorkouts: 0,
+    comeback: 0,
+    distance: 0,
     bestRun: 0,
     duration: 0,
     sports: 0,
     wins: 0,
     officialWins: 0,
-    teamChallenges: isDemo ? demoMedals.get('BROTHERHOOD')?.progress ?? 0 : 0,
+    teamChallenges: 0,
   };
 
   const unlocked = new Map<string, string | undefined>();
-  for (const medal of MEDAL_DEFINITIONS) {
-    const demo = isDemo ? demoMedals.get(medal.code) : undefined;
-    if (demo?.unlocked || metrics[medal.metric] >= medal.target) {
-      unlocked.set(medal.code, demo?.unlockedAt);
-    }
-  }
 
   const registerMilestones = (at: string) => {
     for (const medal of MEDAL_DEFINITIONS) {
@@ -84,7 +74,7 @@ export function getMedals(
   }
 
   const eligibleChallenges = challenges
-    .filter((challenge) => user && (isDemo || challenge.ownerId === user.id))
+    .filter((challenge) => user && challenge.ownerId === user.id)
     .sort((a, b) => Date.parse(a.endDate) - Date.parse(b.endDate));
   for (const challenge of eligibleChallenges) {
     if (challenge.identity === 'BROTHERHOOD' && (challenge.currentUserProgress ?? 0) > 0) {
@@ -100,7 +90,7 @@ export function getMedals(
 
   return MEDAL_DEFINITIONS.map((medal) => ({
     ...medal,
-    id: demoMedals.get(medal.code)?.id ?? medal.code,
+    id: medal.code,
     progress: unlocked.has(medal.code) ? medal.target : Math.min(metrics[medal.metric], medal.target),
     unlocked: unlocked.has(medal.code),
     unlockedAt: unlocked.get(medal.code),
@@ -114,4 +104,3 @@ export function formatMedalProgress({ metric, progress, target }: Medal) {
   if (metric === 'duration') return range(Math.floor(progress / 60), target / 60) + ' min';
   return range(progress, target);
 }
-

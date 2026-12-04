@@ -28,6 +28,8 @@ export default function DeleteAccountScreen() {
     await new Promise((r) => setTimeout(r, 700));
     resetDemoData();
     clearQueue?.();
+    const { stashAccountSession } = await import('../../src/stores/accountSession');
+    stashAccountSession();
     await logout();
     setLoading(false);
     router.replace('/(auth)/welcome' as never);

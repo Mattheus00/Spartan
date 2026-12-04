@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SpartanLogo } from '../../src/components/brand/SpartanLogo';
 import { Button } from '../../src/components/ui/Button';
@@ -8,7 +8,9 @@ import { Screen } from '../../src/components/ui/Screen';
 import { Text } from '../../src/components/ui/Text';
 import { TextInput } from '../../src/components/ui/TextInput';
 import { useTheme } from '../../src/providers/ThemeProvider';
+import { startAccountSession } from '../../src/stores/accountSession';
 import { useAuthStore } from '../../src/stores/authStore';
+import { getPasswordRules, validatePassword } from '../../src/utils/validation';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -25,14 +27,8 @@ export default function RegisterScreen() {
   const [confirm, setConfirm] = useState('');
   const [accepted, setAccepted] = useState(false);
 
-  const passwordHints = useMemo(
-    () => [
-      { ok: password.length >= 8, label: 'Mínimo 8 caracteres' },
-      { ok: /[A-Z]/.test(password), label: 'Uma letra maiúscula' },
-      { ok: /[0-9]/.test(password), label: 'Um número' },
-    ],
-    [password],
-  );
+  const passwordHints = useMemo(() => getPasswordRules(password), [password]);
+  const passwordValid = validatePassword(password).valid;
 
   const confirmError =
     confirm && confirm !== password ? 'As senhas não coincidem' : undefined;
@@ -42,11 +38,13 @@ export default function RegisterScreen() {
     if (!accepted) {
       return;
     }
-    if (confirm !== password) return;
+    if (!passwordValid || confirm !== password) return;
 
     const ok = await register({ name, username, email, password });
     if (ok) {
-      router.replace('/(onboarding)/goals');
+      const user = useAuthStore.getState().user;
+      if (user) await startAccountSession(user);
+      router.replace('/onboarding/goals' as never);
     }
   };
 
@@ -118,11 +116,30 @@ export default function RegisterScreen() {
             error={confirmError}
           />
 
+          <Text variant="bodySmall" color={colors.textSecondary}>
+            Leia os{' '}
+            <Link
+              href={{ pathname: '/legal/[document]', params: { document: 'terms' } }}
+              style={[styles.legalLink, { color: colors.primaryPressed }]}
+            >
+              Termos de uso
+            </Link>
+            {' e a '}
+            <Link
+              href={{ pathname: '/legal/[document]', params: { document: 'privacy' } }}
+              style={[styles.legalLink, { color: colors.primaryPressed }]}
+            >
+              Política de privacidade
+            </Link>
+            .
+          </Text>
           <Pressable
             onPress={() => setAccepted((v) => !v)}
             style={styles.terms}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: accepted }}
+            role="checkbox"
+            aria-checked={accepted}
           >
             <View
               style={[
@@ -134,7 +151,7 @@ export default function RegisterScreen() {
               ]}
             />
             <Text variant="caption" color={colors.textSecondary} style={{ flex: 1 }}>
-              Aceito os Termos de uso e a Política de privacidade.
+              Li e aceito os Termos de uso.
             </Text>
           </Pressable>
 
@@ -147,7 +164,7 @@ export default function RegisterScreen() {
           <Button
             label="Criar conta"
             loading={isLoading}
-            disabled={!accepted || Boolean(confirmError)}
+            disabled={!accepted || !passwordValid || Boolean(confirmError)}
             onPress={onSubmit}
           />
 
@@ -176,6 +193,7 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 4,
   },
+  legalLink: { textDecorationLine: 'underline' },
   checkbox: {
     width: 20,
     height: 20,

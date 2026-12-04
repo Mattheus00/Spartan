@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { Avatar } from '../../src/components/ui/Avatar';
 import { Button } from '../../src/components/ui/Button';
 import { Screen } from '../../src/components/ui/Screen';
 import { Text } from '../../src/components/ui/Text';
-import { mockUsers } from '../../src/services/mocks/fixtures';
+import { legalContact } from '../../src/content/legalDocuments';
 import { useTheme } from '../../src/providers/ThemeProvider';
 import { useAppStore } from '../../src/stores/appStore';
 import { useAuthStore } from '../../src/stores/authStore';
@@ -65,7 +65,13 @@ export default function PrivacyScreen() {
   const [photosVisible, setPhotosVisible] = useState(true);
   const [statsVisible, setStatsVisible] = useState(false);
   const blockedUsers = useMemo(
-    () => mockUsers.filter((item) => blockedUserIds.includes(item.id)),
+    () =>
+      blockedUserIds.map((id) => ({
+        id,
+        displayName: 'Usuário bloqueado',
+        username: id.slice(0, 8),
+        avatarUrl: undefined as string | undefined,
+      })),
     [blockedUserIds],
   );
 
@@ -159,7 +165,18 @@ export default function PrivacyScreen() {
       )}
 
       <View style={{ marginTop: 24, gap: 10 }}>
-        <Button label="Exportar dados (em breve)" variant="secondary" onPress={() => undefined} />
+        <Link
+          href={{ pathname: '/legal/[document]', params: { document: 'privacy' } }}
+          style={[styles.link, { color: colors.primaryPressed }]}
+        >
+          Política de privacidade
+        </Link>
+        <Link
+          href={`mailto:${legalContact.email}?subject=Direitos%20de%20privacidade%20no%20Spartan`}
+          style={[styles.link, { color: colors.primaryPressed }]}
+        >
+          Solicitar acesso, correção ou exclusão de dados
+        </Link>
         <Button label="Salvar" onPress={() => router.back()} />
       </View>
     </Screen>
@@ -167,6 +184,7 @@ export default function PrivacyScreen() {
 }
 
 const styles = StyleSheet.create({
+  link: { fontSize: 14, lineHeight: 21, textDecorationLine: 'underline' },
   row: {
     borderWidth: 1,
     padding: 14,

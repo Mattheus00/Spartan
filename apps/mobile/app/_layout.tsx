@@ -40,7 +40,7 @@ function RootNavigator() {
       >
         <Stack.Screen name="index" />
         <Stack.Screen name="(auth)" />
-        <Stack.Screen name="(onboarding)" />
+        <Stack.Screen name="onboarding" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="challenge/[id]/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="challenge/[id]/invite" options={{ animation: 'slide_from_bottom' }} />

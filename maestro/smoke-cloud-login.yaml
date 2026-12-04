@@ -1,0 +1,19 @@
+appId: app.spartan.mobile
+---
+# Smoke login nuvem (sem modo demo). Ajuste e-mail/senha de teste antes de rodar.
+- launchApp
+- extendedWaitUntil:
+    visible: "Entrar"
+    timeout: 20000
+- tapOn: "Entrar"
+- extendedWaitUntil:
+    visible: "E-mail"
+    timeout: 15000
+- tapOn: "E-mail"
+- inputText: "e2e@test.spartan"
+- tapOn: "Senha"
+- inputText: "Spartan123"
+- tapOn: "Entrar"
+- extendedWaitUntil:
+    visible: "Atividade"
+    timeout: 20000

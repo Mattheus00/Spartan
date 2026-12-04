@@ -15,6 +15,7 @@ type OnboardingState = {
   displayName: string;
   username: string;
   bio: string;
+  avatarUrl?: string;
   isPrivate: boolean;
   notificationsEnabled: boolean;
   toggleGoal: (goal: OnboardingGoal) => void;
@@ -23,6 +24,7 @@ type OnboardingState = {
     displayName?: string;
     username?: string;
     bio?: string;
+    avatarUrl?: string;
     isPrivate?: boolean;
   }) => void;
   setNotificationsEnabled: (value: boolean) => void;
@@ -35,6 +37,7 @@ const initial = {
   displayName: '',
   username: '',
   bio: '',
+  avatarUrl: undefined as string | undefined,
   isPrivate: false,
   notificationsEnabled: false,
 };

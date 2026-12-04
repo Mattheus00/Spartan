@@ -1,0 +1,33 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: spartan-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/spartan}
+    username: ${DATABASE_USER:spartan}
+    password: ${DATABASE_PASSWORD:spartan}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+spartan:
+  security:
+    jwt-secret: ${JWT_SECRET:change-me-in-production-please-use-long-secret}
+    access-token-ttl-minutes: 15
+    refresh-token-ttl-days: 30
+  r2:
+    account-id: ${R2_ACCOUNT_ID:}
+    access-key-id: ${R2_ACCESS_KEY_ID:}
+    secret-access-key: ${R2_SECRET_ACCESS_KEY:}
+    bucket: ${R2_BUCKET:spartan-media}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

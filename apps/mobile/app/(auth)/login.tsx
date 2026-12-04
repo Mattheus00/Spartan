@@ -9,7 +9,7 @@ import { Screen } from '../../src/components/ui/Screen';
 import { Text } from '../../src/components/ui/Text';
 import { TextInput } from '../../src/components/ui/TextInput';
 import { useTheme } from '../../src/providers/ThemeProvider';
-import { DEMO_CREDENTIALS } from '../../src/services/mocks/fixtures';
+import { startAccountSession, waitForAuthHydration } from '../../src/stores/accountSession';
 import { useAuthStore } from '../../src/stores/authStore';
 
 export default function LoginScreen() {
@@ -20,8 +20,8 @@ export default function LoginScreen() {
   const error = useAuthStore((s) => s.error);
   const clearError = useAuthStore((s) => s.clearError);
 
-  const [email, setEmail] = useState(DEMO_CREDENTIALS.email);
-  const [password, setPassword] = useState(DEMO_CREDENTIALS.password);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
   const emailError = useMemo(() => {
     if (!email) return undefined;
@@ -30,9 +30,34 @@ export default function LoginScreen() {
 
   const onSubmit = async () => {
     clearError();
-    const ok = await login(email, password);
-    if (ok) {
-      router.replace('/(tabs)');
+    try {
+      await waitForAuthHydration();
+      const ok = await login(email.trim().toLowerCase(), password);
+      if (!ok) return;
+      // Confirma que a sessão ainda está autenticada (evita race com sync remoto).
+      if (!useAuthStore.getState().isAuthenticated) {
+        useAuthStore.setState({
+          error: 'Login interrompido. Tente novamente.',
+        });
+        return;
+      }
+      const user = useAuthStore.getState().user;
+      if (user) await startAccountSession(user);
+      if (useAuthStore.getState().hasCompletedOnboarding) {
+        router.replace('/(tabs)');
+      } else {
+        router.replace('/onboarding/goals' as never);
+      }
+    } catch (err) {
+      const message =
+        err && typeof err === 'object' && 'message' in err && typeof (err as { message: unknown }).message === 'string'
+          ? (err as { message: string }).message
+          : 'Não foi possível entrar agora. Verifique a conexão e tente novamente.';
+      useAuthStore.setState({
+        isLoading: false,
+        isAuthenticated: false,
+        error: message,
+      });
     }
   };
 
@@ -64,7 +89,7 @@ export default function LoginScreen() {
             De volta{'\n'}à arena.
           </Text>
           <Text variant="bodySmall" color={colors.textSecondary}>
-            Demo: {DEMO_CREDENTIALS.email} / {DEMO_CREDENTIALS.password}
+            Use o mesmo e-mail e senha em qualquer aparelho. A conta fica na nuvem.
           </Text>
         </Animated.View>
 
@@ -120,14 +145,22 @@ export default function LoginScreen() {
           <Button
             label="Continuar com Google"
             variant="secondary"
-            onPress={onSubmit}
+            onPress={() =>
+              useAuthStore.setState({
+                error: 'Login com Google ainda não está disponível. Entre com e-mail e senha.',
+              })
+            }
           />
           {Platform.OS === 'ios' ? (
             <Button
               label="Continuar com Apple"
               variant="secondary"
               leftIcon={<Apple size={18} color={colors.textPrimary} />}
-              onPress={onSubmit}
+              onPress={() =>
+                useAuthStore.setState({
+                  error: 'Login com Apple ainda não está disponível. Entre com e-mail e senha.',
+                })
+              }
             />
           ) : null}
 

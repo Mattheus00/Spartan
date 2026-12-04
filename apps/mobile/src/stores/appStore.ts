@@ -2,16 +2,6 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ThemeMode } from '../theme';
-import {
-  mockActivities,
-  mockChallenges,
-  mockCurrentUserStats,
-  mockLeaderboard,
-  mockNotifications,
-  mockPosts,
-  CURRENT_USER_ID,
-} from '../services/mocks/fixtures';
-import { mockComments } from '../services/mocks/comments';
 import { STORAGE_KEYS } from '../services/storage/keys';
 import type {
   Activity,
@@ -21,10 +11,10 @@ import type {
   LeaderboardEntry,
   NotificationItem,
   Post,
+  User,
   UserStats,
   Visibility,
 } from '../types/models';
-import { ACTIVITY_META } from '../constants/activity';
 import { applyPointsAndResort } from '../utils/ranking';
 import { estimateActivityPoints, estimateActivityXp } from '../utils/scoring';
 import { getLevelFromXp, getXpProgress } from '../utils/levels';
@@ -32,6 +22,26 @@ import type { MedalHistory, MedalWorkout } from '../utils/achievements';
 import { useAuthStore } from './authStore';
 
 type MedalHistoryByUser = Record<string, MedalHistory>;
+
+export const emptyUserStats: UserStats = {
+  weeklyPoints: 0,
+  weeklyWorkouts: 0,
+  weeklyMinutes: 0,
+  monthlyDistanceMeters: 0,
+  activeDaysThisWeek: [false, false, false, false, false, false, false],
+};
+
+type PersonalSlice = {
+  stats: UserStats;
+  joinedChallengeIds: string[];
+  followingIds: string[];
+  blockedUserIds: string[];
+  reportedPostIds: string[];
+  notifications: NotificationItem[];
+  unreadCount: number;
+  challenges: Challenge[];
+  leaderboard: LeaderboardEntry[];
+};
 
 function appendMedalWorkout(
   records: MedalHistoryByUser,
@@ -53,6 +63,8 @@ function appendMedalWorkout(
 
 type AppState = {
   themePreference: ThemeMode;
+  activeAccountId: string | null;
+  personalByAccountId: Record<string, PersonalSlice>;
   posts: Post[];
   challenges: Challenge[];
   leaderboard: LeaderboardEntry[];
@@ -95,6 +107,15 @@ type AppState = {
     workout: MedalWorkout,
     startingWorkoutCount?: number,
   ) => void;
+  commitWorkout: (
+    activity: Activity,
+    options?: { startingWorkoutCount?: number },
+  ) => {
+    points: number;
+    xp: number;
+    activity: Activity;
+    alreadyCommitted: boolean;
+  };
   submitWorkout: (input: {
     type: ActivityType;
     durationMinutes: number;
@@ -108,33 +129,98 @@ type AppState = {
     activity: Activity;
   };
   resetDemoData: () => void;
+  stashActiveAccount: () => void;
+  enterAccountSession: (
+    user: Pick<User, 'id' | 'displayName' | 'username' | 'avatarUrl'>,
+    mode: 'demo' | 'local',
+  ) => void;
 };
 
-const INITIAL_FOLLOWING = ['user-lucas', 'user-ana', 'user-bruno', 'user-camila'];
-const INITIAL_JOINED = mockChallenges
-  .filter((c) => c.status === 'ACTIVE')
-  .slice(0, 3)
-  .map((c) => c.id);
+const EMPTY_FOLLOWING: string[] = [];
+const EMPTY_JOINED: string[] = [];
+
+function capturePersonal(state: {
+  stats: UserStats;
+  joinedChallengeIds: string[];
+  followingIds: string[];
+  blockedUserIds: string[];
+  reportedPostIds: string[];
+  notifications: NotificationItem[];
+  unreadCount: number;
+  challenges: Challenge[];
+  leaderboard: LeaderboardEntry[];
+}): PersonalSlice {
+  return {
+    stats: state.stats,
+    joinedChallengeIds: state.joinedChallengeIds,
+    followingIds: state.followingIds,
+    blockedUserIds: state.blockedUserIds,
+    reportedPostIds: state.reportedPostIds,
+    notifications: state.notifications,
+    unreadCount: state.unreadCount,
+    challenges: state.challenges,
+    leaderboard: state.leaderboard,
+  };
+}
+
+function leaderboardForUser(
+  base: LeaderboardEntry[],
+  user: Pick<User, 'id' | 'displayName' | 'username' | 'avatarUrl'>,
+): LeaderboardEntry[] {
+  const withoutFlags = base
+    .filter((entry) => entry.userId !== user.id)
+    .map((entry) => ({ ...entry, isCurrentUser: false }));
+  const existing = base.find((entry) => entry.userId === user.id);
+  const mine: Omit<LeaderboardEntry, 'position'> = existing
+    ? {
+        userId: user.id,
+        displayName: user.displayName,
+        username: user.username,
+        avatarUrl: user.avatarUrl,
+        points: existing.points,
+        completedActivities: existing.completedActivities,
+        positionChange: 0,
+        isCurrentUser: true,
+      }
+    : {
+        userId: user.id,
+        displayName: user.displayName,
+        username: user.username,
+        avatarUrl: user.avatarUrl,
+        points: 0,
+        completedActivities: 0,
+        positionChange: 0,
+        isCurrentUser: true,
+      };
+  return applyPointsAndResort(
+    [...withoutFlags, { ...mine, position: withoutFlags.length + 1 }],
+    user.id,
+    0,
+    0,
+  );
+}
 
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       themePreference: 'dark',
-      posts: mockPosts,
-      challenges: mockChallenges,
-      leaderboard: mockLeaderboard,
+      activeAccountId: null,
+      personalByAccountId: {},
+      posts: [],
+      challenges: [],
+      leaderboard: [],
       medalHistoryByUser: {},
-      notifications: mockNotifications,
-      comments: mockComments,
+      notifications: [],
+      comments: [],
       reportedPostIds: [],
       blockedUserIds: [],
-      followingIds: INITIAL_FOLLOWING,
-      joinedChallengeIds: INITIAL_JOINED,
+      followingIds: EMPTY_FOLLOWING,
+      joinedChallengeIds: EMPTY_JOINED,
       dailyReminderEnabled: false,
       dailyReminderHour: 7,
-      stats: mockCurrentUserStats,
-      activities: mockActivities,
-      unreadCount: mockNotifications.filter((n) => !n.read).length,
+      stats: emptyUserStats,
+      activities: [],
+      unreadCount: 0,
 
       setThemePreference: (mode) => set({ themePreference: mode }),
 
@@ -326,10 +412,9 @@ export const useAppStore = create<AppState>()(
         const minutes = Math.round(activity.durationSeconds / 60);
 
         set((state) => {
-          const leaderboard =
-            activity.userId === CURRENT_USER_ID && points
-              ? applyPointsAndResort(state.leaderboard, CURRENT_USER_ID, -points, -1)
-              : state.leaderboard;
+          const leaderboard = points
+            ? applyPointsAndResort(state.leaderboard, activity.userId, -points, -1)
+            : state.leaderboard;
 
           return {
             activities: state.activities.filter((item) => item.id !== activityId),
@@ -360,83 +445,71 @@ export const useAppStore = create<AppState>()(
         }));
       },
 
-      submitWorkout: ({
-        type,
-        durationMinutes,
-        distanceMeters,
-        description,
-        photoUrl,
-        challengeId = 'challenge-30',
-      }) => {
-        const durationSeconds = durationMinutes * 60;
-        const points = estimateActivityPoints(durationSeconds, type);
-        const xp = estimateActivityXp(durationSeconds);
-        const now = new Date();
-        const started = new Date(now.getTime() - durationSeconds * 1000);
-        const medalOwner = useAuthStore.getState().user;
+      commitWorkout: (incoming, options) => {
+        const existing = get().activities.find((item) => item.id === incoming.id);
+        if (existing) {
+          return {
+            points: existing.pointsAwarded ?? 0,
+            xp: existing.xpAwarded ?? 0,
+            activity: existing,
+            alreadyCommitted: true,
+          };
+        }
 
-        const activityLabel = ACTIVITY_META[type].label;
-        const caption =
-          description && description.trim() && description.trim() !== activityLabel
-            ? description.trim()
-            : undefined;
+        const authUser = useAuthStore.getState().user;
+        const userId = incoming.userId || authUser?.id || 'local';
+        const points = incoming.pointsAwarded ?? 0;
+        const xp = incoming.xpAwarded ?? 0;
+        const durationMinutes = Math.max(1, Math.round(incoming.durationSeconds / 60));
+        const challengeId = incoming.challengeIds[0] ?? 'challenge-30';
+        const endedAt = new Date(incoming.endedAt);
+        const medalBaseline =
+          options?.startingWorkoutCount ??
+          (authUser?.id === userId ? authUser.totalWorkouts : 0);
 
         const activity: Activity = {
-          id: `act-local-${now.getTime()}`,
-          userId: CURRENT_USER_ID,
-          type,
-          source: 'MANUAL',
-          status: 'VALIDATED',
-          startedAt: started.toISOString(),
-          endedAt: now.toISOString(),
-          durationSeconds,
-          distanceMeters,
-          photoUrl,
-          description: caption ?? activityLabel,
-          xpAwarded: xp,
+          ...incoming,
+          userId,
           pointsAwarded: points,
-          challengeIds: [challengeId],
-          visibility: 'FRIENDS',
+          xpAwarded: xp,
+          status: 'VALIDATED',
           syncStatus: 'SYNCED',
-          createdAt: now.toISOString(),
         };
 
         const post: Post = {
-          id: `post-local-${now.getTime()}`,
-          userId: CURRENT_USER_ID,
+          id: `post-${activity.id}`,
+          userId,
           activityId: activity.id,
           type:
-            type === 'STRENGTH'
+            activity.type === 'STRENGTH'
               ? 'CHECK_IN'
-              : type === 'RUNNING'
+              : activity.type === 'RUNNING'
                 ? 'RUNNING'
-                : type === 'CYCLING'
+                : activity.type === 'CYCLING'
                   ? 'CYCLING'
                   : 'WALKING',
-          displayName: medalOwner?.displayName ?? 'Matheus Silva',
-          username: medalOwner?.username ?? 'matheus',
-          avatarUrl: medalOwner?.avatarUrl,
-          createdAt: now.toISOString(),
-          activityType: type,
-          title: activityLabel,
-          durationSeconds,
-          distanceMeters,
-          photoUrl,
+          displayName: authUser?.displayName ?? 'Atleta Spartan',
+          username: authUser?.username ?? 'atleta',
+          avatarUrl: authUser?.avatarUrl,
+          createdAt: activity.createdAt,
+          activityType: activity.type,
+          title: activity.description || 'Treino registrado',
+          durationSeconds: activity.durationSeconds,
+          distanceMeters: activity.distanceMeters,
+          photoUrl: activity.photoUrl,
           pointsAwarded: points,
           challengeName: 'Projeto 30 dias',
           likesCount: 0,
           commentsCount: 0,
           likedByMe: false,
-          description: caption,
+          description: activity.description,
         };
 
         set((state) => {
-          const leaderboard = applyPointsAndResort(
-            state.leaderboard,
-            CURRENT_USER_ID,
-            points,
+          const leaderboard = applyPointsAndResort(state.leaderboard, userId, points);
+          const myEntry = leaderboard.find(
+            (entry) => entry.userId === userId || entry.isCurrentUser,
           );
-          const myEntry = leaderboard.find((e) => e.isCurrentUser);
           const challenges = state.challenges.map((challenge) => {
             if (challenge.id !== challengeId || challenge.status !== 'ACTIVE') {
               return challenge;
@@ -450,16 +523,16 @@ export const useAppStore = create<AppState>()(
           });
 
           const activeDays = [...state.stats.activeDaysThisWeek];
-          const dayIndex = (now.getDay() + 6) % 7;
+          const dayIndex = (endedAt.getDay() + 6) % 7;
           activeDays[dayIndex] = true;
 
           return {
             activities: [activity, ...state.activities],
             medalHistoryByUser: appendMedalWorkout(
               state.medalHistoryByUser,
-              medalOwner?.id ?? CURRENT_USER_ID,
+              userId,
               activity,
-              medalOwner?.totalWorkouts ?? 0,
+              medalBaseline,
             ),
             posts: [post, ...state.posts],
             leaderboard,
@@ -474,37 +547,188 @@ export const useAppStore = create<AppState>()(
           };
         });
 
-        return { points, xp, activity };
+        if (authUser && authUser.id === userId) {
+          const next = applyXpToUser(authUser.xp, xp);
+          useAuthStore.getState().updateUser({
+            xp: next.xp,
+            level: next.level,
+            levelName: next.levelName,
+            xpToNextLevel: next.xpToNextLevel,
+            totalWorkouts: authUser.totalWorkouts + 1,
+          });
+        }
+
+        return { points, xp, activity, alreadyCommitted: false };
+      },
+
+      submitWorkout: ({
+        type,
+        durationMinutes,
+        distanceMeters,
+        description,
+        photoUrl,
+        challengeId,
+      }) => {
+        const durationSeconds = durationMinutes * 60;
+        const points = estimateActivityPoints(durationSeconds, type);
+        const xp = estimateActivityXp(durationSeconds);
+        const now = new Date();
+        const started = new Date(now.getTime() - durationSeconds * 1000);
+        const authUser = useAuthStore.getState().user;
+
+        const activity: Activity = {
+          id: `act-local-${now.getTime()}`,
+          userId: authUser?.id ?? 'local',
+          type,
+          source: 'MANUAL',
+          status: 'VALIDATED',
+          startedAt: started.toISOString(),
+          endedAt: now.toISOString(),
+          durationSeconds,
+          distanceMeters,
+          photoUrl,
+          description,
+          xpAwarded: xp,
+          pointsAwarded: points,
+          challengeIds: challengeId ? [challengeId] : [],
+          visibility: 'FRIENDS',
+          syncStatus: 'SYNCED',
+          createdAt: now.toISOString(),
+        };
+
+        const result = get().commitWorkout(activity);
+        return {
+          points: result.points,
+          xp: result.xp,
+          activity: result.activity,
+        };
       },
 
       resetDemoData: () => {
         set({
-          posts: mockPosts,
-          challenges: mockChallenges,
-          leaderboard: mockLeaderboard,
-          notifications: mockNotifications,
-          comments: mockComments,
+          posts: [],
+          challenges: [],
+          leaderboard: [],
+          notifications: [],
+          comments: [],
           reportedPostIds: [],
           blockedUserIds: [],
-          followingIds: INITIAL_FOLLOWING,
-          joinedChallengeIds: INITIAL_JOINED,
-          stats: mockCurrentUserStats,
-          activities: mockActivities,
-          unreadCount: mockNotifications.filter((n) => !n.read).length,
+          followingIds: [],
+          joinedChallengeIds: [],
+          stats: emptyUserStats,
+          activities: [],
+          unreadCount: 0,
+          activeAccountId: null,
+          personalByAccountId: {},
+          medalHistoryByUser: {},
+        });
+      },
+
+      stashActiveAccount: () => {
+        const state = get();
+        if (!state.activeAccountId) return;
+        set({
+          personalByAccountId: {
+            ...state.personalByAccountId,
+            [state.activeAccountId]: capturePersonal(state),
+          },
+          activeAccountId: null,
+        });
+      },
+
+      enterAccountSession: (user, _mode) => {
+        const state = get();
+        const personalByAccountId = { ...state.personalByAccountId };
+        if (state.activeAccountId) {
+          personalByAccountId[state.activeAccountId] = capturePersonal(state);
+        }
+
+        const saved = personalByAccountId[user.id];
+        if (saved) {
+          set({
+            personalByAccountId,
+            activeAccountId: user.id,
+            stats: saved.stats,
+            joinedChallengeIds: saved.joinedChallengeIds,
+            followingIds: saved.followingIds,
+            blockedUserIds: saved.blockedUserIds,
+            reportedPostIds: saved.reportedPostIds,
+            notifications: saved.notifications,
+            unreadCount: saved.unreadCount,
+            challenges: saved.challenges,
+            leaderboard: leaderboardForUser(saved.leaderboard, user),
+            posts: state.posts,
+            comments: state.comments,
+            activities: state.activities.filter(
+              (activity) => activity.userId === user.id,
+            ),
+          });
+          return;
+        }
+
+        set({
+          personalByAccountId,
+          activeAccountId: user.id,
+          stats: emptyUserStats,
+          joinedChallengeIds: [],
+          followingIds: [],
+          blockedUserIds: [],
+          reportedPostIds: [],
+          notifications: [],
+          unreadCount: 0,
+          challenges: [],
+          leaderboard: leaderboardForUser([], user),
+          posts: [],
+          comments: [],
+          activities: [],
         });
       },
     }),
     {
       name: STORAGE_KEYS.theme,
+      version: 4,
       storage: createJSONStorage(() => AsyncStorage),
+      migrate: (persisted) => {
+        const state = (persisted ?? {}) as Partial<AppState>;
+        // v4: descarta seeds mockados persistidos (Matheus, feed demo, etc.)
+        return {
+          themePreference: state.themePreference ?? 'dark',
+          activeAccountId: state.activeAccountId ?? null,
+          personalByAccountId: {},
+          medalHistoryByUser: state.medalHistoryByUser ?? {},
+          blockedUserIds: [],
+          followingIds: [],
+          joinedChallengeIds: [],
+          dailyReminderEnabled: state.dailyReminderEnabled ?? false,
+          dailyReminderHour: state.dailyReminderHour ?? 7,
+          activities: [],
+          posts: [],
+          stats: emptyUserStats,
+          leaderboard: [],
+          challenges: [],
+          comments: [],
+          notifications: [],
+          unreadCount: 0,
+        };
+      },
       partialize: (state) => ({
         themePreference: state.themePreference,
+        activeAccountId: state.activeAccountId,
+        personalByAccountId: state.personalByAccountId,
         medalHistoryByUser: state.medalHistoryByUser,
         blockedUserIds: state.blockedUserIds,
         followingIds: state.followingIds,
         joinedChallengeIds: state.joinedChallengeIds,
         dailyReminderEnabled: state.dailyReminderEnabled,
         dailyReminderHour: state.dailyReminderHour,
+        activities: state.activities,
+        posts: state.posts,
+        stats: state.stats,
+        leaderboard: state.leaderboard,
+        challenges: state.challenges,
+        comments: state.comments,
+        notifications: state.notifications,
+        unreadCount: state.unreadCount,
       }),
     },
   ),

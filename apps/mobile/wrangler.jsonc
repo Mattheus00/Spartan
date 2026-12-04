@@ -1,16 +1,30 @@
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "spartan",
-  // Set this to today's date
-  "compatibility_date": "2026-12-03",
-  "assets": {
-    "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  },
-  "observability": {
-    "enabled": true,
-    "traces": {
-      "enabled": true
-    }
-  }
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "spartan",
+	"compatibility_date": "2026-12-04",
+	"main": "worker/index.ts",
+	"assets": {
+		"directory": "./dist",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": ["/api/*"]
+	},
+	"observability": {
+		"enabled": true,
+		"traces": {
+			"enabled": true
+		}
+	},
+	"vars": {
+		"JWT_SECRET": "spartan-dev-jwt-change-in-production"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "spartan-db",
+			"database_id": "30b08902-e066-4acd-80d5-9bfdac5bdfab",
+			"migrations_dir": "migrations"
+		}
+	]
+	// R2: rode `npx wrangler r2 bucket create spartan-media` e descomente:
+	// ,"r2_buckets": [{ "binding": "MEDIA", "bucket_name": "spartan-media" }]
 }

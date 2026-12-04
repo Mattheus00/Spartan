@@ -6,15 +6,16 @@ import { EmptyState } from '../../src/components/ui/EmptyState';
 import { Screen } from '../../src/components/ui/Screen';
 import { SegmentedControl } from '../../src/components/ui/SegmentedControl';
 import { Text } from '../../src/components/ui/Text';
-import { CURRENT_USER_ID } from '../../src/services/mocks/fixtures';
 import { useTheme } from '../../src/providers/ThemeProvider';
 import { useAppStore } from '../../src/stores/appStore';
+import { useAuthStore } from '../../src/stores/authStore';
 
 type FeedFilter = 'friends' | 'challenges' | 'mine';
 
 export default function FeedScreen() {
   const router = useRouter();
   const { colors, fonts } = useTheme();
+  const userId = useAuthStore((s) => s.user?.id);
   const posts = useAppStore((s) => s.posts);
   const followingIds = useAppStore((s) => s.followingIds);
   const blockedUserIds = useAppStore((s) => s.blockedUserIds);
@@ -27,14 +28,11 @@ export default function FeedScreen() {
     return posts.filter((post) => {
       if (blockedUserIds.includes(post.userId)) return false;
       if (reportedPostIds.includes(post.id)) return false;
-      if (filter === 'mine') return post.userId === CURRENT_USER_ID;
+      if (filter === 'mine') return post.userId === userId;
       if (filter === 'challenges') return Boolean(post.challengeName);
-      return (
-        post.userId === CURRENT_USER_ID ||
-        followingIds.includes(post.userId)
-      );
+      return post.userId === userId || followingIds.includes(post.userId);
     });
-  }, [blockedUserIds, filter, followingIds, posts, reportedPostIds]);
+  }, [blockedUserIds, filter, followingIds, posts, reportedPostIds, userId]);
 
   const onRefresh = async () => {
     setRefreshing(true);

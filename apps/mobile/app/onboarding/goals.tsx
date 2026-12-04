@@ -63,12 +63,12 @@ export default function GoalsScreen() {
         <Button
           label="Continuar"
           disabled={goals.length === 0}
-          onPress={() => router.push('/(onboarding)/sports')}
+          onPress={() => router.push('/onboarding/sports' as never)}
         />
         <Button
           label="Pular"
           variant="ghost"
-          onPress={() => router.push('/(onboarding)/sports')}
+          onPress={() => router.push('/onboarding/sports' as never)}
         />
       </View>
     </Screen>

@@ -1,9 +1,10 @@
 import React from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Link, useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import { Screen } from '../../src/components/ui/Screen';
 import { Text } from '../../src/components/ui/Text';
+import { legalContact } from '../../src/content/legalDocuments';
 import { useTheme } from '../../src/providers/ThemeProvider';
 
 const FAQS = [
@@ -68,14 +69,21 @@ export default function HelpScreen() {
       </View>
 
       <View style={{ marginTop: 24, gap: 10 }}>
-        <Pressable onPress={() => Linking.openURL('mailto:suporte@spartan.app')}>
-          <Text variant="bodySmall" color={colors.primary}>
-            Contato: suporte@spartan.app
-          </Text>
-        </Pressable>
-        <Text variant="caption" color={colors.textMuted}>
-          Termos de uso · Política de privacidade
-        </Text>
+        <Link href={`mailto:${legalContact.email}`} style={[styles.link, { color: colors.primaryPressed }]}>
+          Contato por e-mail
+        </Link>
+        <Link
+          href={{ pathname: '/legal/[document]', params: { document: 'terms' } }}
+          style={[styles.link, { color: colors.primaryPressed }]}
+        >
+          Termos de uso
+        </Link>
+        <Link
+          href={{ pathname: '/legal/[document]', params: { document: 'privacy' } }}
+          style={[styles.link, { color: colors.primaryPressed }]}
+        >
+          Política de privacidade
+        </Link>
         <Text variant="caption" color={colors.textMuted}>
           Versão {version}
         </Text>
@@ -85,6 +93,7 @@ export default function HelpScreen() {
 }
 
 const styles = StyleSheet.create({
+  link: { fontSize: 14, lineHeight: 21, textDecorationLine: 'underline' },
   card: {
     borderWidth: 1,
     padding: 14,

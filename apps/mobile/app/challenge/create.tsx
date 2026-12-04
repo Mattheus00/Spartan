@@ -10,7 +10,6 @@ import { useTheme } from '../../src/providers/ThemeProvider';
 import { useAppStore } from '../../src/stores/appStore';
 import { useAuthStore } from '../../src/stores/authStore';
 import type { ActivityType, Challenge, ChallengeGoalType } from '../../src/types/models';
-import { MOCK_PHOTOS } from '../../src/services/mocks/fixtures';
 import { ACTIVITY_META } from '../../src/constants/activity';
 import {
   CHALLENGE_GOALS,
@@ -54,7 +53,7 @@ export default function CreateChallengeScreen() {
       id: `challenge-${Date.now()}`,
       name: name.trim(),
       description: description.trim() || 'Desafio criado no Spartan.',
-      coverUrl: MOCK_PHOTOS.strength,
+      coverUrl: undefined,
       identity: 'CUSTOM',
       ownerId: user?.id ?? 'local',
       startDate: start.toISOString(),

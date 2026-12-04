@@ -10,6 +10,7 @@ export type CreateActivityInput = {
   distanceMeters?: number;
   description?: string;
   visibility?: string;
+  photoUrl?: string;
 };
 
 export const activitiesApi = {

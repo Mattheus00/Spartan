@@ -86,8 +86,8 @@ export default function SportsScreen() {
       </View>
 
       <View style={{ marginTop: 28, gap: 10 }}>
-        <Button label="Continuar" onPress={() => router.push('/(onboarding)/profile')} />
-        <Button label="Pular" variant="ghost" onPress={() => router.push('/(onboarding)/profile')} />
+        <Button label="Continuar" onPress={() => router.push('/onboarding/profile' as never)} />
+        <Button label="Pular" variant="ghost" onPress={() => router.push('/onboarding/profile' as never)} />
       </View>
     </Screen>
   );

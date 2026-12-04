@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Avatar } from '../../src/components/ui/Avatar';
@@ -7,16 +7,21 @@ import { Button } from '../../src/components/ui/Button';
 import { Screen } from '../../src/components/ui/Screen';
 import { Text } from '../../src/components/ui/Text';
 import { MetricCard } from '../../src/components/sports/MetricCard';
-import { CURRENT_USER_ID, mockUsers } from '../../src/services/mocks/fixtures';
+import { env } from '../../src/config/env';
+import { usersApi } from '../../src/services/api/usersApi';
+import { getLevelFromXp } from '../../src/utils/levels';
 import { useTheme } from '../../src/providers/ThemeProvider';
 import { useAppStore } from '../../src/stores/appStore';
+import { useAuthStore } from '../../src/stores/authStore';
 import { ACTIVITY_META } from '../../src/constants/activity';
 import { formatDuration } from '../../src/utils/scoring';
+import type { User } from '../../src/types/models';
 
 export default function UserProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { colors, fonts, radius, spacing } = useTheme();
+  const me = useAuthStore((s) => s.user);
   const activities = useAppStore((s) => s.activities);
   const posts = useAppStore((s) => s.posts);
   const followingIds = useAppStore((s) => s.followingIds);
@@ -24,13 +29,93 @@ export default function UserProfileScreen() {
   const toggleFollow = useAppStore((s) => s.toggleFollow);
   const blockUser = useAppStore((s) => s.blockUser);
   const unblockUser = useAppStore((s) => s.unblockUser);
+  const [remoteUser, setRemoteUser] = useState<User | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
-  const user = useMemo(
-    () => mockUsers.find((item) => item.id === id) ?? mockUsers[1],
-    [id],
-  );
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      if (!id || me?.id === id || env.useMocks) return;
+      try {
+        const apiUser = await usersApi.byId(id);
+        if (cancelled) return;
+        const level = getLevelFromXp(apiUser.xp);
+        setRemoteUser({
+          id: apiUser.id,
+          email: apiUser.email,
+          displayName: apiUser.displayName,
+          username: apiUser.username,
+          bio: apiUser.bio,
+          level: level.level,
+          levelName: level.name,
+          xp: apiUser.xp,
+          xpToNextLevel: level.maxXp === null ? 0 : Math.max(0, level.maxXp - apiUser.xp + 1),
+          streak: 0,
+          longestStreak: 0,
+          totalWorkouts: 0,
+          friendsCount: 0,
+          achievementsCount: 0,
+          isPrivate: apiUser.isPrivate,
+          isPro: apiUser.isPro,
+          favoriteSports: (apiUser.favoriteSports as User['favoriteSports']) ?? [],
+          createdAt: apiUser.createdAt ?? new Date().toISOString(),
+        });
+      } catch {
+        if (!cancelled) setNotFound(true);
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, me?.id]);
 
-  const isMe = user.id === CURRENT_USER_ID;
+  const user = useMemo(() => {
+    if (me?.id === id) return me;
+    if (remoteUser) return remoteUser;
+    const fromPost = posts.find((post) => post.userId === id);
+    if (fromPost) {
+      return {
+        id,
+        email: '',
+        displayName: fromPost.displayName,
+        username: fromPost.username,
+        avatarUrl: fromPost.avatarUrl,
+        bio: '',
+        level: 1,
+        levelName: 'Recruta' as const,
+        xp: 0,
+        xpToNextLevel: 499,
+        streak: 0,
+        longestStreak: 0,
+        totalWorkouts: 0,
+        friendsCount: 0,
+        achievementsCount: 0,
+        isPrivate: false,
+        isPro: false,
+        favoriteSports: [],
+        createdAt: fromPost.createdAt,
+      };
+    }
+    return null;
+  }, [id, me, posts, remoteUser]);
+
+  if (!user) {
+    return (
+      <Screen edges={['top', 'left', 'right', 'bottom']}>
+        <Pressable onPress={() => router.back()} hitSlop={10}>
+          <Text variant="bodySmall" color={colors.textSecondary}>
+            Voltar
+          </Text>
+        </Pressable>
+        <Text variant="heading3" style={{ marginTop: 24 }}>
+          {notFound ? 'Usuário não encontrado' : 'Carregando perfil...'}
+        </Text>
+      </Screen>
+    );
+  }
+
+  const isMe = user.id === me?.id;
   const following = followingIds.includes(user.id);
   const blocked = blockedUserIds.includes(user.id);
 

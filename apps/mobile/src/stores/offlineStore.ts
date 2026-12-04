@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Activity, ActivityType, SyncStatus } from '../types/models';
-import { CURRENT_USER_ID } from '../services/mocks/fixtures';
+import { env } from '../config/env';
+import { publishWorkout } from '../services/sync/publishWorkout';
 import { STORAGE_KEYS } from '../services/storage/keys';
 import { estimateActivityPoints, estimateActivityXp } from '../utils/scoring';
 import { useAuthStore } from './authStore';
@@ -55,7 +56,7 @@ export const useOfflineStore = create<OfflineState>()(
         const user = useAuthStore.getState().user;
         const item: PendingWorkout = {
           ...input,
-          userId: user?.id ?? CURRENT_USER_ID,
+          userId: user?.id ?? 'local',
           startingWorkoutCount: user?.totalWorkouts,
           localId: `local-${Date.now()}`,
           createdAt: new Date().toISOString(),
@@ -119,13 +120,42 @@ export const useOfflineStore = create<OfflineState>()(
           if (!current || current.syncStatus === 'UPLOADING' || current.syncStatus === 'SYNCED') continue;
           get().markUploading(item.localId);
           await delay(500);
-          if (!get().pending.some((entry) => entry.localId === item.localId && entry.syncStatus === 'UPLOADING')) continue;
-          const activity = get().toActivity({ ...item, syncStatus: 'SYNCED' });
-          useAppStore.getState().recordMedalWorkout(activity.userId, activity, item.startingWorkoutCount);
-          get().markSynced(item.localId);
-          synced += 1;
-          await delay(150);
-          get().removePending(item.localId);
+          if (!get().pending.some((entry) => entry.localId === item.localId && entry.syncStatus === 'UPLOADING')) {
+            continue;
+          }
+
+          try {
+            if (!env.useMocks) {
+              await publishWorkout({
+                type: item.type,
+                durationMinutes: item.durationMinutes,
+                distanceMeters: item.distanceMeters,
+                description: item.description,
+                photoUrl: item.photoUrl,
+                challengeId: item.challengeId,
+              });
+            } else {
+              const activity = get().toActivity({ ...item, syncStatus: 'SYNCED' });
+              const existing = useAppStore
+                .getState()
+                .activities.some((entry) => entry.id === activity.id);
+              if (!existing) {
+                useAppStore.getState().commitWorkout(activity, {
+                  startingWorkoutCount: item.startingWorkoutCount,
+                });
+              }
+            }
+            get().markSynced(item.localId);
+            synced += 1;
+            await delay(150);
+            get().removePending(item.localId);
+          } catch (error) {
+            failed += 1;
+            get().markFailed(
+              item.localId,
+              error instanceof Error ? error.message : 'Falha ao sincronizar o treino.',
+            );
+          }
         }
 
         return { synced, failed };
@@ -137,7 +167,7 @@ export const useOfflineStore = create<OfflineState>()(
         const started = new Date(now.getTime() - durationSeconds * 1000);
         return {
           id: item.localId,
-          userId: item.userId ?? CURRENT_USER_ID,
+          userId: item.userId ?? useAuthStore.getState().user?.id ?? 'local',
           type: item.type,
           source: 'MANUAL',
           status: item.syncStatus === 'SYNCED' ? 'VALIDATED' : 'PENDING',

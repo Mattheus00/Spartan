@@ -1,0 +1,15 @@
+appId: app.spartan.mobile
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Entrar no modo demonstração"
+    timeout: 15000
+- tapOn: "Entrar no modo demonstração"
+- extendedWaitUntil:
+    visible: "DISCIPLINA DIÁRIA"
+    timeout: 15000
+- tapOn: "Desafios"
+- extendedWaitUntil:
+    visible: "Desafios"
+    timeout: 10000
+- assertVisible: "Criar desafio"

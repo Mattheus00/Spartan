@@ -8,9 +8,12 @@ import { Screen } from '../../src/components/ui/Screen';
 import { Text } from '../../src/components/ui/Text';
 import { TextInput } from '../../src/components/ui/TextInput';
 import { ACTIVITY_META, CHECKIN_ACTIVITY_OPTIONS } from '../../src/constants/activity';
+import { env } from '../../src/config/env';
 import { useTheme } from '../../src/providers/ThemeProvider';
+import { usersApi } from '../../src/services/api/usersApi';
 import { useAuthStore } from '../../src/stores/authStore';
 import type { ActivityType } from '../../src/types/models';
+import { uploadImageOrDataUrl } from '../../src/services/media/uploadImage';
 import { toPersistableImageUri } from '../../src/utils/persistableImageUri';
 
 export default function EditProfileScreen() {
@@ -44,11 +47,17 @@ export default function EditProfileScreen() {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 0.7,
-      base64: Platform.OS === 'web',
+      base64: true,
+      allowsEditing: Platform.OS !== 'web',
+      aspect: [1, 1],
     });
     if (result.canceled) return;
     const uri = await toPersistableImageUri(result.assets[0]);
-    if (uri) setAvatarUrl(uri);
+    if (!uri) {
+      Alert.alert('Foto', 'Não foi possível processar essa imagem. Tente outra.');
+      return;
+    }
+    setAvatarUrl(uri);
   };
 
   const save = async () => {
@@ -57,18 +66,48 @@ export default function EditProfileScreen() {
       return;
     }
     setSaving(true);
-    await new Promise((r) => setTimeout(r, 400));
-    updateUser({
-      displayName: displayName.trim(),
-      username: username.trim().toLowerCase(),
-      bio: bio.trim(),
-      avatarUrl,
-      isPrivate,
-      favoriteSports: sports,
-    });
-    setSaving(false);
-    Alert.alert('Perfil atualizado');
-    router.back();
+    try {
+      if (!env.useMocks) {
+        const uploadedAvatar = avatarUrl
+          ? await uploadImageOrDataUrl(avatarUrl)
+          : null;
+        const remote = await usersApi.patchMe({
+          displayName: displayName.trim(),
+          username: username.trim().toLowerCase(),
+          bio: bio.trim(),
+          isPrivate,
+          favoriteSports: sports,
+          avatarUrl: uploadedAvatar ?? null,
+        });
+        updateUser({
+          displayName: remote.displayName,
+          username: remote.username,
+          bio: remote.bio ?? bio.trim(),
+          avatarUrl: remote.avatarUrl ?? avatarUrl,
+          isPrivate: remote.isPrivate,
+          favoriteSports: (remote.favoriteSports as ActivityType[]) ?? sports,
+        });
+      } else {
+        updateUser({
+          displayName: displayName.trim(),
+          username: username.trim().toLowerCase(),
+          bio: bio.trim(),
+          avatarUrl,
+          isPrivate,
+          favoriteSports: sports,
+        });
+      }
+      Alert.alert('Perfil atualizado');
+      router.back();
+    } catch (err) {
+      const message =
+        err && typeof err === 'object' && 'message' in err && typeof (err as { message: unknown }).message === 'string'
+          ? (err as { message: string }).message
+          : 'Não foi possível salvar o perfil. Tente novamente.';
+      Alert.alert('Erro', message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -90,12 +129,19 @@ export default function EditProfileScreen() {
         Editar perfil
       </Text>
 
-      <View style={{ alignItems: 'center', marginTop: 22, gap: 12 }}>
+      <View style={{ alignItems: 'center', marginTop: 20, gap: 12 }}>
         <Avatar uri={avatarUrl} name={displayName || 'U'} size={96} ringColor={colors.primary} />
-        <Button label="Trocar foto" variant="secondary" fullWidth={false} onPress={pickAvatar} />
+        <Button label="Trocar foto" variant="secondary" onPress={pickAvatar} />
+        {avatarUrl ? (
+          <Pressable hitSlop={8} onPress={() => setAvatarUrl(undefined)}>
+            <Text variant="caption" color={colors.error}>
+              Remover foto
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
 
-      <View style={{ marginTop: 22, gap: 12 }}>
+      <View style={{ marginTop: 20, gap: 12 }}>
         <TextInput label="Nome" value={displayName} onChangeText={setDisplayName} />
         <TextInput
           label="Usuário"
@@ -107,16 +153,27 @@ export default function EditProfileScreen() {
           label="Bio"
           value={bio}
           onChangeText={setBio}
-          placeholder="Sua disciplina em uma frase"
+          multiline
+          style={{ minHeight: 80 }}
         />
       </View>
 
-      <Text variant="heading3" style={{ marginTop: 22, marginBottom: 10 }}>
+      <Pressable
+        onPress={() => setIsPrivate((v) => !v)}
+        style={{ marginTop: 16, flexDirection: 'row', justifyContent: 'space-between' }}
+      >
+        <Text variant="body">Perfil privado</Text>
+        <Text variant="bodySmall" color={colors.primary}>
+          {isPrivate ? 'Sim' : 'Não'}
+        </Text>
+      </Pressable>
+
+      <Text variant="caption" color={colors.textMuted} style={{ marginTop: 16 }}>
         Esportes favoritos
       </Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      <View style={styles.sports}>
         {CHECKIN_ACTIVITY_OPTIONS.map((sport) => {
-          const selected = sports.includes(sport);
+          const active = sports.includes(sport);
           return (
             <Pressable
               key={sport}
@@ -125,64 +182,34 @@ export default function EditProfileScreen() {
                 styles.chip,
                 {
                   borderRadius: radius.md,
-                  borderColor: selected ? colors.primary : colors.border,
-                  backgroundColor: selected
-                    ? 'rgba(255,100,28,0.14)'
-                    : colors.surface,
+                  borderColor: active ? colors.primary : colors.border,
+                  backgroundColor: active ? 'rgba(185,250,115,0.12)' : 'transparent',
                 },
               ]}
             >
-              <Text variant="caption" color={selected ? colors.primary : colors.textMuted}>
-                {ACTIVITY_META[sport].shortLabel}
+              <Text variant="caption" color={active ? colors.primary : colors.textSecondary}>
+                {ACTIVITY_META[sport].label}
               </Text>
             </Pressable>
           );
         })}
       </View>
 
-      <Pressable
-        onPress={() => setIsPrivate((v) => !v)}
-        style={[
-          styles.privacy,
-          {
-            marginTop: 18,
-            borderColor: colors.border,
-            backgroundColor: colors.surface,
-            borderRadius: radius.lg,
-          },
-        ]}
-      >
-        <View style={{ flex: 1 }}>
-          <Text variant="heading3" style={{ fontSize: 15 }}>
-            Perfil privado
-          </Text>
-          <Text variant="caption" color={colors.textMuted}>
-            Apenas amigos veem suas atividades
-          </Text>
-        </View>
-        <Text variant="caption" color={colors.primary}>
-          {isPrivate ? 'Ativo' : 'Off'}
-        </Text>
-      </Pressable>
-
-      <View style={{ marginTop: 24 }}>
-        <Button label="Salvar" loading={saving} onPress={save} />
-      </View>
+      <Button label="Salvar" loading={saving} onPress={save} style={{ marginTop: 24 }} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  sports: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
+  },
   chip: {
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 8,
-  },
-  privacy: {
-    borderWidth: 1,
-    padding: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
   },
 });

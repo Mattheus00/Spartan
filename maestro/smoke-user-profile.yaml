@@ -1,0 +1,15 @@
+appId: app.spartan.mobile
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Entrar no modo demonstração"
+    timeout: 15000
+- tapOn: "Entrar no modo demonstração"
+- extendedWaitUntil:
+    visible: "Atividade dos amigos"
+    timeout: 15000
+- tapOn: "Ver tudo"
+- extendedWaitUntil:
+    visible: "Feed"
+    timeout: 10000
+- assertVisible: "Amigos"

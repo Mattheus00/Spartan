@@ -1,0 +1,39 @@
+package app.spartan.common;
+
+import org.springframework.http.HttpStatus;
+
+public class ApiException extends RuntimeException {
+
+  private final String code;
+  private final HttpStatus status;
+
+  public ApiException(String code, String message, HttpStatus status) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+
+  public String getCode() {
+    return code;
+  }
+
+  public HttpStatus getStatus() {
+    return status;
+  }
+
+  public static ApiException unauthorized(String message) {
+    return new ApiException("UNAUTHORIZED", message, HttpStatus.UNAUTHORIZED);
+  }
+
+  public static ApiException conflict(String code, String message) {
+    return new ApiException(code, message, HttpStatus.CONFLICT);
+  }
+
+  public static ApiException notFound(String message) {
+    return new ApiException("NOT_FOUND", message, HttpStatus.NOT_FOUND);
+  }
+
+  public static ApiException badRequest(String code, String message) {
+    return new ApiException(code, message, HttpStatus.BAD_REQUEST);
+  }
+}

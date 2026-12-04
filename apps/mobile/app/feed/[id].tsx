@@ -18,8 +18,6 @@ import { TextInput } from '../../src/components/ui/TextInput';
 import { useTheme } from '../../src/providers/ThemeProvider';
 import { useAppStore } from '../../src/stores/appStore';
 import { useAuthStore } from '../../src/stores/authStore';
-import { CURRENT_USER_ID } from '../../src/services/mocks/fixtures';
-
 const REPORT_REASONS = [
   'Spam',
   'Conteúdo ofensivo',
@@ -174,7 +172,7 @@ export default function FeedPostScreen() {
                       {comment.text}
                     </Text>
                   </View>
-                  {comment.userId === CURRENT_USER_ID || comment.userId === user?.id ? (
+                  {comment.userId === user?.id ? (
                     <Pressable
                       hitSlop={8}
                       onPress={() => deleteComment(comment.id)}

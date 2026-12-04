@@ -1,0 +1,10 @@
+appId: app.spartan.mobile
+---
+- launchApp
+- assertVisible: "Sua evolução"
+- tapOn: "Já tenho uma conta"
+- assertVisible: "De volta"
+- tapOn:
+    id: ".*"
+    optional: true
+- assertVisible: "Entrar"

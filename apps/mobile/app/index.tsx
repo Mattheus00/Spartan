@@ -37,7 +37,7 @@ export default function SplashRoute() {
       if (!isAuthenticated) {
         router.replace('/(auth)/welcome');
       } else if (!hasCompletedOnboarding) {
-        router.replace('/(onboarding)/goals');
+        router.replace('/onboarding/goals' as never);
       } else {
         router.replace('/(tabs)');
       }

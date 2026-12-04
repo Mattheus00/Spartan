@@ -8,9 +8,9 @@ import { SegmentedControl } from '../../src/components/ui/SegmentedControl';
 import { Text } from '../../src/components/ui/Text';
 import { TextInput } from '../../src/components/ui/TextInput';
 import { ACTIVITY_META } from '../../src/constants/activity';
-import { CURRENT_USER_ID } from '../../src/services/mocks/fixtures';
 import { useTheme } from '../../src/providers/ThemeProvider';
 import { useAppStore } from '../../src/stores/appStore';
+import { useAuthStore } from '../../src/stores/authStore';
 import type { ActivityType } from '../../src/types/models';
 import {
   filterActivities,
@@ -26,6 +26,7 @@ type SportFilter = ActivityType | 'ALL';
 export default function ActivitiesHistoryScreen() {
   const router = useRouter();
   const { colors, fonts, radius } = useTheme();
+  const userId = useAuthStore((s) => s.user?.id);
   const activities = useAppStore((s) => s.activities);
   const [period, setPeriod] = useState<ActivityPeriod>('month');
   const [sport, setSport] = useState<SportFilter>('ALL');
@@ -34,12 +35,12 @@ export default function ActivitiesHistoryScreen() {
   const mine = useMemo(
     () =>
       filterActivities(activities, {
-        userId: CURRENT_USER_ID,
+        userId: userId ?? '',
         type: sport,
         period,
         query,
       }),
-    [activities, period, query, sport],
+    [activities, period, query, sport, userId],
   );
 
   const summary = useMemo(() => summarizeActivities(mine), [mine]);
@@ -128,8 +129,6 @@ export default function ActivitiesHistoryScreen() {
           <EmptyState
             title="Nenhuma atividade"
             description="Registre um treino para começar seu histórico."
-            actionLabel="Treinar"
-            onAction={() => router.push('/(tabs)/train' as never)}
           />
         ) : (
           mine.map((activity, index) => (
