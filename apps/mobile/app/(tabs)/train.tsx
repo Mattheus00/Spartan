@@ -26,6 +26,7 @@ import { useAuthStore } from '../../src/stores/authStore';
 import { useOfflineStore } from '../../src/stores/offlineStore';
 import type { ActivityType } from '../../src/types/models';
 import { parseDistanceMeters, parsePositiveDecimal } from '../../src/utils/numberInput';
+import { toPersistableImageUri } from '../../src/utils/persistableImageUri';
 import { estimateActivityPoints, estimateActivityXp } from '../../src/utils/scoring';
 
 type Step = 'select' | 'form' | 'success';
@@ -93,14 +94,24 @@ export default function TrainScreen() {
       }
 
       const options: ImagePicker.ImagePickerOptions = {
-        quality: 0.8,
-        allowsEditing: true,
+        mediaTypes: ['images'],
+        quality: 0.7,
+        // Crop UI is native-only; on web it is ignored and blob URIs are fragile.
+        allowsEditing: Platform.OS !== 'web',
         aspect: [4, 5],
+        base64: Platform.OS === 'web',
       };
       const photo = fromCamera
         ? await ImagePicker.launchCameraAsync(options)
         : await ImagePicker.launchImageLibraryAsync(options);
-      if (!photo.canceled) setPhotoUri(photo.assets[0]?.uri);
+      if (photo.canceled) return;
+
+      const uri = await toPersistableImageUri(photo.assets[0]);
+      if (!uri) {
+        setPhotoError('Não foi possível carregar a foto selecionada.');
+        return;
+      }
+      setPhotoUri(uri);
     } catch {
       setPhotoError('Não foi possível abrir as fotos. Tente novamente.');
     }
@@ -118,7 +129,7 @@ export default function TrainScreen() {
       type,
       durationMinutes,
       distanceMeters,
-      description: description.trim() || ACTIVITY_META[type].label,
+      description: description.trim() || undefined,
       photoUrl: photoUri,
       challengeId: 'challenge-30',
     };
